@@ -1,0 +1,52 @@
+{
+  "$schema": "./voices-schema.json",
+  "description": "Voice configuration for Claude Code agents. Add your ElevenLabs voice IDs here.",
+  "default_voice_id": "21m00Tcm4TlvDq8ikWAM",
+  "voices": {
+    "main": {
+      "voice_id": "21m00Tcm4TlvDq8ikWAM",
+      "voice_name": "Rachel",
+      "description": "Default voice - warm, professional"
+    },
+    "researcher": {
+      "voice_id": "AZnzlk1XvdvUeBnXmlld",
+      "voice_name": "Domi",
+      "description": "Analytical, clear - good for research findings"
+    },
+    "engineer": {
+      "voice_id": "EXAVITQu4vr4xnSDxMaL",
+      "voice_name": "Bella",
+      "description": "Steady, professional - good for technical updates"
+    },
+    "architect": {
+      "voice_id": "ErXwobaYiN019PkySvjV",
+      "voice_name": "Antoni",
+      "description": "Strategic, thoughtful - good for design decisions"
+    },
+    "designer": {
+      "voice_id": "MF3mGyEYCl7XYWbV9V6O",
+      "voice_name": "Elli",
+      "description": "Creative, expressive - good for visual/UX work"
+    },
+    "writer": {
+      "voice_id": "TxGEqnHWrfWFTfGW9XjX",
+      "voice_name": "Josh",
+      "description": "Articulate, warm - good for content creation"
+    },
+    "pentester": {
+      "voice_id": "VR6AewLTigWG4xSOukaG",
+      "voice_name": "Arnold",
+      "description": "Technical, precise - good for security findings"
+    },
+    "default": {
+      "voice_id": "21m00Tcm4TlvDq8ikWAM",
+      "voice_name": "Rachel",
+      "description": "Fallback voice for unknown agent types"
+    }
+  },
+  "notes": {
+    "getting_voice_ids": "Visit https://elevenlabs.io/voice-library to browse voices and get their IDs",
+    "custom_voices": "You can clone voices or use premium voices with an ElevenLabs subscription",
+    "free_tier": "The free tier includes 10,000 characters/month - keep COMPLETED messages short!"
+  }
+}

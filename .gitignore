@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+bun.lockb
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+
+# macOS
+.DS_Store
+*.swp
+*.swo
+
+# IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# Build artifacts
+dist/
+build/
+*.mp3
+
+# Temporary files
+/tmp/
+*.tmp

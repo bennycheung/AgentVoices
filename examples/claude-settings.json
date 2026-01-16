@@ -1,0 +1,25 @@
+{
+  "$schema": "https://claude.ai/schemas/settings.json",
+  "description": "Example Claude Code settings.json with AgentVoices hooks configured",
+  "hooks": {
+    "stop": [
+      {
+        "type": "command",
+        "command": "bun run ~/.claude/hooks/stop-hook.ts",
+        "description": "Send voice notification when main agent completes"
+      }
+    ],
+    "subagent_stop": [
+      {
+        "type": "command",
+        "command": "bun run ~/.claude/hooks/subagent-stop-hook.ts",
+        "description": "Send voice notification when sub-agent (Task tool) completes"
+      }
+    ]
+  },
+  "notes": {
+    "installation": "Copy the hooks section to your ~/.claude/settings.json",
+    "hooks_location": "Hooks should be in ~/.claude/hooks/",
+    "documentation": "See https://docs.anthropic.com/en/docs/claude-code/hooks"
+  }
+}
