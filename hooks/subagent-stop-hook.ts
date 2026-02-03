@@ -22,13 +22,40 @@ interface VoiceConfig {
   description: string;
 }
 
-interface VoicesConfig {
+interface ProviderVoicesConfig {
   default_voice_id: string;
   voices: Record<string, VoiceConfig>;
 }
 
+interface VoicesConfig {
+  elevenlabs?: ProviderVoicesConfig;
+  kokoro?: ProviderVoicesConfig;
+  // Legacy flat structure support
+  default_voice_id?: string;
+  voices?: Record<string, VoiceConfig>;
+}
+
+// Load .env to get TTS_PROVIDER
+function loadEnv(): Record<string, string> {
+  const envPath = join(homedir(), '.env');
+  const env: Record<string, string> = {};
+  if (existsSync(envPath)) {
+    const content = readFileSync(envPath, 'utf-8');
+    content.split('\n').forEach(line => {
+      const [key, value] = line.split('=');
+      if (key && value && !key.startsWith('#')) {
+        env[key.trim()] = value.trim();
+      }
+    });
+  }
+  return env;
+}
+
+const ENV = loadEnv();
+const TTS_PROVIDER = (ENV.TTS_PROVIDER || 'elevenlabs').toLowerCase();
+
 // Try to load voices.json from common locations
-function loadVoicesConfig(): VoicesConfig {
+function loadVoicesConfig(): ProviderVoicesConfig {
   const possiblePaths = [
     join(homedir(), '.claude', 'agent-voices', 'voices.json'),
     join(homedir(), '.config', 'agent-voices', 'voices.json'),
@@ -38,14 +65,43 @@ function loadVoicesConfig(): VoicesConfig {
   for (const path of possiblePaths) {
     if (existsSync(path)) {
       try {
-        return JSON.parse(readFileSync(path, 'utf-8'));
+        const config: VoicesConfig = JSON.parse(readFileSync(path, 'utf-8'));
+
+        // New multi-provider structure
+        if (config.elevenlabs || config.kokoro) {
+          const providerConfig = TTS_PROVIDER === 'kokoro' ? config.kokoro : config.elevenlabs;
+          if (providerConfig) {
+            return providerConfig;
+          }
+        }
+
+        // Legacy flat structure
+        if (config.default_voice_id && config.voices) {
+          return {
+            default_voice_id: config.default_voice_id,
+            voices: config.voices
+          };
+        }
       } catch (e) {
         console.error(`Failed to load voices.json from ${path}:`, e);
       }
     }
   }
 
-  // Return default configuration
+  // Return default configuration based on provider
+  if (TTS_PROVIDER === 'kokoro') {
+    return {
+      default_voice_id: 'af_heart',
+      voices: {
+        researcher: { voice_id: 'bf_emma', voice_name: 'Emma', description: 'Researcher' },
+        engineer: { voice_id: 'af_bella', voice_name: 'Bella', description: 'Engineer' },
+        architect: { voice_id: 'bm_george', voice_name: 'George', description: 'Architect' },
+        designer: { voice_id: 'af_sky', voice_name: 'Sky', description: 'Designer' },
+        default: { voice_id: 'af_heart', voice_name: 'Heart', description: 'Default' },
+      }
+    };
+  }
+
   return {
     default_voice_id: '21m00Tcm4TlvDq8ikWAM',
     voices: {

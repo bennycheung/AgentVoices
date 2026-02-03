@@ -1,52 +1,101 @@
 {
   "$schema": "./voices-schema.json",
-  "description": "Voice configuration for Claude Code agents. Add your ElevenLabs voice IDs here.",
-  "default_voice_id": "21m00Tcm4TlvDq8ikWAM",
-  "voices": {
-    "main": {
-      "voice_id": "21m00Tcm4TlvDq8ikWAM",
-      "voice_name": "Rachel",
-      "description": "Default voice - warm, professional"
-    },
-    "researcher": {
-      "voice_id": "AZnzlk1XvdvUeBnXmlld",
-      "voice_name": "Domi",
-      "description": "Analytical, clear - good for research findings"
-    },
-    "engineer": {
-      "voice_id": "EXAVITQu4vr4xnSDxMaL",
-      "voice_name": "Bella",
-      "description": "Steady, professional - good for technical updates"
-    },
-    "architect": {
-      "voice_id": "ErXwobaYiN019PkySvjV",
-      "voice_name": "Antoni",
-      "description": "Strategic, thoughtful - good for design decisions"
-    },
-    "designer": {
-      "voice_id": "MF3mGyEYCl7XYWbV9V6O",
-      "voice_name": "Elli",
-      "description": "Creative, expressive - good for visual/UX work"
-    },
-    "writer": {
-      "voice_id": "TxGEqnHWrfWFTfGW9XjX",
-      "voice_name": "Josh",
-      "description": "Articulate, warm - good for content creation"
-    },
-    "pentester": {
-      "voice_id": "VR6AewLTigWG4xSOukaG",
-      "voice_name": "Arnold",
-      "description": "Technical, precise - good for security findings"
-    },
-    "default": {
-      "voice_id": "21m00Tcm4TlvDq8ikWAM",
-      "voice_name": "Rachel",
-      "description": "Fallback voice for unknown agent types"
+  "description": "Voice configuration for Claude Code agents. Supports ElevenLabs (cloud) and Kokoro (local) TTS.",
+  "elevenlabs": {
+    "default_voice_id": "21m00Tcm4TlvDq8ikWAM",
+    "voices": {
+      "main": {
+        "voice_id": "21m00Tcm4TlvDq8ikWAM",
+        "voice_name": "Rachel",
+        "description": "Default voice - warm, professional"
+      },
+      "researcher": {
+        "voice_id": "AZnzlk1XvdvUeBnXmlld",
+        "voice_name": "Domi",
+        "description": "Analytical, clear - good for research findings"
+      },
+      "engineer": {
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Bella",
+        "description": "Steady, professional - good for technical updates"
+      },
+      "architect": {
+        "voice_id": "ErXwobaYiN019PkySvjV",
+        "voice_name": "Antoni",
+        "description": "Strategic, thoughtful - good for design decisions"
+      },
+      "designer": {
+        "voice_id": "MF3mGyEYCl7XYWbV9V6O",
+        "voice_name": "Elli",
+        "description": "Creative, expressive - good for visual/UX work"
+      },
+      "writer": {
+        "voice_id": "TxGEqnHWrfWFTfGW9XjX",
+        "voice_name": "Josh",
+        "description": "Articulate, warm - good for content creation"
+      },
+      "pentester": {
+        "voice_id": "VR6AewLTigWG4xSOukaG",
+        "voice_name": "Arnold",
+        "description": "Technical, precise - good for security findings"
+      },
+      "default": {
+        "voice_id": "21m00Tcm4TlvDq8ikWAM",
+        "voice_name": "Rachel",
+        "description": "Fallback voice for unknown agent types"
+      }
+    }
+  },
+  "kokoro": {
+    "default_voice_id": "af_heart",
+    "voices": {
+      "main": {
+        "voice_id": "af_heart",
+        "voice_name": "Heart",
+        "description": "Default voice - warm, friendly American female"
+      },
+      "researcher": {
+        "voice_id": "bf_emma",
+        "voice_name": "Emma",
+        "description": "British female - analytical, clear"
+      },
+      "engineer": {
+        "voice_id": "af_bella",
+        "voice_name": "Bella",
+        "description": "American female - steady, professional"
+      },
+      "architect": {
+        "voice_id": "bm_george",
+        "voice_name": "George",
+        "description": "British male - strategic, thoughtful"
+      },
+      "designer": {
+        "voice_id": "af_sky",
+        "voice_name": "Sky",
+        "description": "American female - creative, expressive"
+      },
+      "writer": {
+        "voice_id": "am_adam",
+        "voice_name": "Adam",
+        "description": "American male - articulate, warm"
+      },
+      "pentester": {
+        "voice_id": "am_michael",
+        "voice_name": "Michael",
+        "description": "American male - technical, precise"
+      },
+      "default": {
+        "voice_id": "af_heart",
+        "voice_name": "Heart",
+        "description": "Fallback voice for unknown agent types"
+      }
     }
   },
   "notes": {
-    "getting_voice_ids": "Visit https://elevenlabs.io/voice-library to browse voices and get their IDs",
-    "custom_voices": "You can clone voices or use premium voices with an ElevenLabs subscription",
-    "free_tier": "The free tier includes 10,000 characters/month - keep COMPLETED messages short!"
+    "switching_providers": "Set TTS_PROVIDER=kokoro or TTS_PROVIDER=elevenlabs in ~/.env",
+    "elevenlabs_voice_ids": "Visit https://elevenlabs.io/voice-library to browse voices and get their IDs",
+    "kokoro_voices": "Kokoro voices: af_* (American Female), am_* (American Male), bf_* (British Female), bm_* (British Male)",
+    "kokoro_download": "Voices are downloaded on first use from HuggingFace (hexgrad/Kokoro-82M)",
+    "free_local": "Kokoro runs locally - no API costs, no rate limits, works offline!"
   }
 }
