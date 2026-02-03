@@ -1,14 +1,14 @@
 #!/usr/bin/env bun
 /**
  * AgentVoices - Voice notification server for Claude Code agents
- * Uses ElevenLabs TTS API for high-quality voice synthesis
+ * Supports multiple TTS backends: ElevenLabs (cloud) and Kokoro (local)
  *
  * Repository: https://github.com/anthropics/agent-voices (example)
  * License: MIT
  */
 
 import { serve } from "bun";
-import { spawn } from "child_process";
+import { spawn, execSync } from "child_process";
 import { homedir } from "os";
 import { join } from "path";
 import { existsSync } from "fs";
@@ -26,19 +26,40 @@ if (existsSync(envPath)) {
 }
 
 const PORT = parseInt(process.env.AGENT_VOICES_PORT || process.env.PORT || "8888");
-const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 
-if (!ELEVENLABS_API_KEY) {
+// TTS Provider selection: "elevenlabs" or "kokoro"
+const TTS_PROVIDER = (process.env.TTS_PROVIDER || "elevenlabs").toLowerCase();
+
+// ElevenLabs configuration
+const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
+const DEFAULT_ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM";
+const DEFAULT_MODEL = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
+
+// Kokoro configuration
+const KOKORO_VENV_PATH = process.env.KOKORO_VENV_PATH || join(homedir(), "kokoro-env");
+const KOKORO_SCRIPT_PATH = process.env.KOKORO_SCRIPT_PATH || join(process.cwd(), "kokoro_tts.py");
+const DEFAULT_KOKORO_VOICE_ID = process.env.KOKORO_VOICE_ID || "af_heart";
+
+// Validate provider configuration
+if (TTS_PROVIDER === "elevenlabs" && !ELEVENLABS_API_KEY) {
   console.error('Warning: ELEVENLABS_API_KEY not found in ~/.env');
   console.error('Add: ELEVENLABS_API_KEY=your_key_here');
   console.error('Get a free key at: https://elevenlabs.io');
+  console.error('Or switch to Kokoro: TTS_PROVIDER=kokoro');
 }
 
-// Default voice ID - "Rachel" from ElevenLabs (good general-purpose voice)
-const DEFAULT_VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM";
+if (TTS_PROVIDER === "kokoro") {
+  if (!existsSync(KOKORO_VENV_PATH)) {
+    console.error(`Warning: Kokoro venv not found at ${KOKORO_VENV_PATH}`);
+    console.error('Set KOKORO_VENV_PATH in ~/.env or install Kokoro');
+  }
+  if (!existsSync(KOKORO_SCRIPT_PATH)) {
+    console.error(`Warning: kokoro_tts.py not found at ${KOKORO_SCRIPT_PATH}`);
+  }
+}
 
-// Default model - eleven_multilingual_v2 is the current recommended model
-const DEFAULT_MODEL = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
+// Default voice ID based on provider
+const DEFAULT_VOICE_ID = TTS_PROVIDER === "kokoro" ? DEFAULT_KOKORO_VOICE_ID : DEFAULT_ELEVENLABS_VOICE_ID;
 
 // Sanitize input for shell commands
 function sanitizeForShell(input: string): string {
@@ -71,7 +92,7 @@ function validateInput(input: any): { valid: boolean; error?: string } {
 }
 
 // Generate speech using ElevenLabs API
-async function generateSpeech(text: string, voiceId: string): Promise<ArrayBuffer> {
+async function generateSpeechElevenLabs(text: string, voiceId: string): Promise<ArrayBuffer> {
   if (!ELEVENLABS_API_KEY) {
     throw new Error('ElevenLabs API key not configured');
   }
@@ -106,9 +127,69 @@ async function generateSpeech(text: string, voiceId: string): Promise<ArrayBuffe
   return await response.arrayBuffer();
 }
 
-// Play audio using afplay (macOS)
-async function playAudio(audioBuffer: ArrayBuffer): Promise<void> {
-  const tempFile = `/tmp/agent-voice-${Date.now()}.mp3`;
+// Generate speech using Kokoro (local TTS)
+async function generateSpeechKokoro(text: string, voiceId: string): Promise<{ path: string; isWav: boolean }> {
+  const pythonPath = join(KOKORO_VENV_PATH, "bin", "python3");
+
+  if (!existsSync(pythonPath)) {
+    throw new Error(`Kokoro Python not found at ${pythonPath}`);
+  }
+
+  if (!existsSync(KOKORO_SCRIPT_PATH)) {
+    throw new Error(`Kokoro script not found at ${KOKORO_SCRIPT_PATH}`);
+  }
+
+  return new Promise((resolve, reject) => {
+    const proc = spawn(pythonPath, [
+      KOKORO_SCRIPT_PATH,
+      "--text", text,
+      "--voice", voiceId,
+    ], {
+      env: { ...process.env, PYTHONUNBUFFERED: "1" },
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    proc.stdout.on("data", (data) => {
+      stdout += data.toString();
+    });
+
+    proc.stderr.on("data", (data) => {
+      stderr += data.toString();
+    });
+
+    proc.on("error", (error) => {
+      reject(new Error(`Failed to spawn Kokoro: ${error.message}`));
+    });
+
+    proc.on("exit", (code) => {
+      if (code === 0) {
+        const wavPath = stdout.trim();
+        if (existsSync(wavPath)) {
+          resolve({ path: wavPath, isWav: true });
+        } else {
+          reject(new Error(`Kokoro output file not found: ${wavPath}`));
+        }
+      } else {
+        reject(new Error(`Kokoro failed (code ${code}): ${stderr}`));
+      }
+    });
+  });
+}
+
+// Unified speech generation - dispatches to the configured provider
+async function generateSpeech(text: string, voiceId: string): Promise<ArrayBuffer | { path: string; isWav: boolean }> {
+  if (TTS_PROVIDER === "kokoro") {
+    return generateSpeechKokoro(text, voiceId);
+  } else {
+    return generateSpeechElevenLabs(text, voiceId);
+  }
+}
+
+// Play audio using afplay (macOS) - supports both MP3 and WAV
+async function playAudio(audioBuffer: ArrayBuffer, format: "mp3" | "wav" = "mp3"): Promise<void> {
+  const tempFile = `/tmp/agent-voice-${Date.now()}.${format}`;
 
   // Write audio to temp file
   await Bun.write(tempFile, audioBuffer);
@@ -124,6 +205,29 @@ async function playAudio(audioBuffer: ArrayBuffer): Promise<void> {
     proc.on('exit', (code) => {
       // Clean up temp file
       spawn('/bin/rm', [tempFile]);
+
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`afplay exited with code ${code}`));
+      }
+    });
+  });
+}
+
+// Play audio file directly (for Kokoro which generates files)
+async function playAudioFile(filePath: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn('/usr/bin/afplay', [filePath]);
+
+    proc.on('error', (error) => {
+      console.error('Error playing audio:', error);
+      reject(error);
+    });
+
+    proc.on('exit', (code) => {
+      // Clean up temp file
+      spawn('/bin/rm', [filePath]);
 
       if (code === 0) {
         resolve();
@@ -177,14 +281,23 @@ async function sendNotification(
   const safeTitle = sanitizeForShell(title);
   const safeMessage = sanitizeForShell(message);
 
-  // Generate and play voice using ElevenLabs
-  if (voiceEnabled && ELEVENLABS_API_KEY) {
+  // Generate and play voice
+  const canUseVoice = TTS_PROVIDER === "kokoro" || (TTS_PROVIDER === "elevenlabs" && ELEVENLABS_API_KEY);
+
+  if (voiceEnabled && canUseVoice) {
     try {
       const voice = voiceId || DEFAULT_VOICE_ID;
-      console.log(`Generating speech (voice: ${voice})`);
+      console.log(`Generating speech (provider: ${TTS_PROVIDER}, voice: ${voice})`);
 
-      const audioBuffer = await generateSpeech(safeMessage, voice);
-      await playAudio(audioBuffer);
+      const result = await generateSpeech(safeMessage, voice);
+
+      if (TTS_PROVIDER === "kokoro" && typeof result === "object" && "path" in result) {
+        // Kokoro returns a file path
+        await playAudioFile(result.path);
+      } else if (result instanceof ArrayBuffer) {
+        // ElevenLabs returns an ArrayBuffer
+        await playAudio(result, "mp3");
+      }
     } catch (error) {
       console.error("Failed to generate/play speech:", error);
     }
@@ -286,15 +399,26 @@ const server = serve({
 
     // Health check endpoint
     if (url.pathname === "/health") {
+      const healthInfo: Record<string, any> = {
+        status: "healthy",
+        port: PORT,
+        tts_provider: TTS_PROVIDER,
+        default_voice_id: DEFAULT_VOICE_ID,
+      };
+
+      if (TTS_PROVIDER === "elevenlabs") {
+        healthInfo.voice_system = "ElevenLabs";
+        healthInfo.model = DEFAULT_MODEL;
+        healthInfo.api_key_configured = !!ELEVENLABS_API_KEY;
+      } else if (TTS_PROVIDER === "kokoro") {
+        healthInfo.voice_system = "Kokoro (local)";
+        healthInfo.kokoro_venv = KOKORO_VENV_PATH;
+        healthInfo.kokoro_venv_exists = existsSync(KOKORO_VENV_PATH);
+        healthInfo.kokoro_script_exists = existsSync(KOKORO_SCRIPT_PATH);
+      }
+
       return new Response(
-        JSON.stringify({
-          status: "healthy",
-          port: PORT,
-          voice_system: "ElevenLabs",
-          model: DEFAULT_MODEL,
-          default_voice_id: DEFAULT_VOICE_ID,
-          api_key_configured: !!ELEVENLABS_API_KEY
-        }),
+        JSON.stringify(healthInfo),
         {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 200
@@ -310,6 +434,14 @@ const server = serve({
 });
 
 console.log(`AgentVoices Server running on port ${PORT}`);
-console.log(`Using ElevenLabs TTS (model: ${DEFAULT_MODEL})`);
+console.log(`TTS Provider: ${TTS_PROVIDER.toUpperCase()}`);
+if (TTS_PROVIDER === "elevenlabs") {
+  console.log(`Using ElevenLabs TTS (model: ${DEFAULT_MODEL})`);
+  console.log(`API Key: ${ELEVENLABS_API_KEY ? 'Configured' : 'Missing - add ELEVENLABS_API_KEY to ~/.env'}`);
+} else if (TTS_PROVIDER === "kokoro") {
+  console.log(`Using Kokoro TTS (local)`);
+  console.log(`Venv: ${KOKORO_VENV_PATH} (${existsSync(KOKORO_VENV_PATH) ? 'found' : 'NOT FOUND'})`);
+  console.log(`Script: ${KOKORO_SCRIPT_PATH} (${existsSync(KOKORO_SCRIPT_PATH) ? 'found' : 'NOT FOUND'})`);
+}
+console.log(`Default voice: ${DEFAULT_VOICE_ID}`);
 console.log(`POST to http://localhost:${PORT}/notify`);
-console.log(`API Key: ${ELEVENLABS_API_KEY ? 'Configured' : 'Missing - add ELEVENLABS_API_KEY to ~/.env'}`);

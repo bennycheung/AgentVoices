@@ -22,13 +22,40 @@ interface VoiceConfig {
   description: string;
 }
 
-interface VoicesConfig {
+interface ProviderVoicesConfig {
   default_voice_id: string;
   voices: Record<string, VoiceConfig>;
 }
 
+interface VoicesConfig {
+  elevenlabs?: ProviderVoicesConfig;
+  kokoro?: ProviderVoicesConfig;
+  // Legacy flat structure support
+  default_voice_id?: string;
+  voices?: Record<string, VoiceConfig>;
+}
+
+// Load .env to get TTS_PROVIDER
+function loadEnv(): Record<string, string> {
+  const envPath = join(homedir(), '.env');
+  const env: Record<string, string> = {};
+  if (existsSync(envPath)) {
+    const content = readFileSync(envPath, 'utf-8');
+    content.split('\n').forEach(line => {
+      const [key, value] = line.split('=');
+      if (key && value && !key.startsWith('#')) {
+        env[key.trim()] = value.trim();
+      }
+    });
+  }
+  return env;
+}
+
+const ENV = loadEnv();
+const TTS_PROVIDER = (ENV.TTS_PROVIDER || 'elevenlabs').toLowerCase();
+
 // Try to load voices.json
-function loadVoicesConfig(): VoicesConfig {
+function loadVoicesConfig(): ProviderVoicesConfig {
   const possiblePaths = [
     join(homedir(), '.claude', 'agent-voices', 'voices.json'),
     join(homedir(), '.config', 'agent-voices', 'voices.json'),
@@ -38,11 +65,37 @@ function loadVoicesConfig(): VoicesConfig {
   for (const path of possiblePaths) {
     if (existsSync(path)) {
       try {
-        return JSON.parse(readFileSync(path, 'utf-8'));
+        const config: VoicesConfig = JSON.parse(readFileSync(path, 'utf-8'));
+
+        // New multi-provider structure
+        if (config.elevenlabs || config.kokoro) {
+          const providerConfig = TTS_PROVIDER === 'kokoro' ? config.kokoro : config.elevenlabs;
+          if (providerConfig) {
+            return providerConfig;
+          }
+        }
+
+        // Legacy flat structure
+        if (config.default_voice_id && config.voices) {
+          return {
+            default_voice_id: config.default_voice_id,
+            voices: config.voices
+          };
+        }
       } catch (e) {
         // Continue to next path
       }
     }
+  }
+
+  // Default based on provider
+  if (TTS_PROVIDER === 'kokoro') {
+    return {
+      default_voice_id: 'af_heart',
+      voices: {
+        main: { voice_id: 'af_heart', voice_name: 'Heart', description: 'Main' },
+      }
+    };
   }
 
   return {
